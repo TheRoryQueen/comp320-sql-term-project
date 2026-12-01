@@ -262,6 +262,33 @@ python3 -m unittest discover tests -v
 72 tests run on a temporary copy of the database, so your real one is never touched (see
 [Tests](#tests) below). Without `.cache/` from step 5, the 12 full-import tests are skipped.
 
+### Getting the latest version
+
+If you downloaded the project before and want the newest changes, quit the app, then in the
+project folder run:
+
+```bash
+git pull
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt    # in case a dependency changed
+python3 shelf.py
+```
+
+Your library is kept: `forbidden_shelf.db` and the `.cache/` downloads aren't in git, so
+pulling never touches them, and the app updates the `catalog` view by itself when it starts.
+
+If `git pull` stops with an error such as "divergent branches" or "refusing to merge
+unrelated histories" (this repo's history was rewritten once, on 1 December 2026), replace your
+copy of the code with the current one:
+
+```bash
+git fetch origin
+git reset --hard origin/main
+```
+
+This only changes the project's code files. It throws away any edits you made to them, but
+your database, downloads and virtual environment stay as they are.
+
 ### Starting over and fixing problems
 
 | Problem | What to do |
