@@ -1,7 +1,7 @@
 """The drip wipe between screens.
 
 Caramel pixels drip down over the old screen until it is covered, then drain away
-downwards to show the new one (after the melt transition in Inspo/4.mov). The old and new
+downwards to show the new one, like a melt transition. The old and new
 screens are captured as rendered rows, so the drip really runs over what you were looking at.
 """
 from __future__ import annotations
