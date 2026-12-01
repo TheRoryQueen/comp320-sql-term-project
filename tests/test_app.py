@@ -230,6 +230,10 @@ class TestScreens(StarterDB):
             self.assertGreater(case.max_offset, case.SCROLL_STEP)
             case.on_mouse_scroll_down(_Event())        # one tick moves a couple of rows
             self.assertEqual(case.view_row, case.SCROLL_STEP)
+            for _ in range(5):                         # sideways ticks in a swipe change nothing
+                case.on_mouse_scroll_left(_Event())
+                case.on_mouse_scroll_right(_Event())
+            self.assertEqual(case.view_row, case.SCROLL_STEP)
             for _ in range(500):                       # and it stops at the bottom
                 case.on_mouse_scroll_down(_Event())
             self.assertEqual(case.view_row, case.max_offset)

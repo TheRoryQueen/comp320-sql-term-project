@@ -50,7 +50,7 @@ class Bookcase(PixelView):
 
     FPS = 5
     can_focus = True
-    SCROLL_STEP = 2        # rows per wheel notch / trackpad tick
+    SCROLL_STEP = 1        # rows per wheel notch / trackpad tick (trackpads send many)
     EASE_FPS = 40
     LINGER = 0.7           # seconds before Jason says hello
 
@@ -412,13 +412,14 @@ class Bookcase(PixelView):
         event.stop()
         self._scroll(-1)
 
+    # A trackpad swipe is never quite straight, so some terminals (Ghostty) mix sideways
+    # scroll events into an up or down swipe. The case only scrolls up and down, so they
+    # are ignored; treating them as up/down made the shelves jump back and forth.
     def on_mouse_scroll_right(self, event) -> None:
         event.stop()
-        self._scroll(1)
 
     def on_mouse_scroll_left(self, event) -> None:
         event.stop()
-        self._scroll(-1)
 
     def _reveal(self, slot: Slot, smooth: bool = True) -> None:
         """Scroll just enough that the shelf this book is on is in view."""
