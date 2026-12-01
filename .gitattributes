@@ -1,0 +1,2 @@
+# GitHub leaves "data" languages such as SQL out of the language bar; count them.
+*.sql linguist-detectable=true
