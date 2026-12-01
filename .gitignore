@@ -169,3 +169,12 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Generated database (rebuild with: python3 init_db.py)
+forbidden_shelf.db
+
+# Cached downloads for the import scripts (RSF map, Gutenberg texts)
+.cache/
+
+# macOS folder settings
+.DS_Store

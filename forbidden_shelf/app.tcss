@@ -1,0 +1,180 @@
+/* Forbidden Shelf. One system: cream paper, ink brown text, a red stamp for censorship. */
+
+Screen {
+    background: #FFFDD0;
+    color: #3B2F23;
+}
+
+/* ---------------------------------------------------------------- home */
+
+HomeScreen { layers: back front; }
+#home-art { layer: back; width: 100%; height: 100%; }
+#welcome {
+    layer: front;
+    dock: top;
+    height: 2;
+    width: 100%;
+    background: #FFFDD0;
+    content-align: center middle;
+}
+#menu {
+    layer: front;
+    dock: bottom;
+    height: 6;
+    width: 76;
+    max-width: 100%;
+    background: #FFFDD0;
+    border: tall #9D9679;
+    padding: 0 2;
+}
+#menu-title { color: #A8402F; text-style: bold; height: 1; }
+.menu-row { height: 1; }
+.menu-row.first { margin-top: 1; }
+.menu-item { width: 1fr; height: 1; background: #FFFDD0; }
+.menu-item:hover { background: #F2D5AA; }
+.menu-item:focus { background: #F2D09D; text-style: bold; }
+
+/* ---------------------------------------------------------------- shelves */
+
+#case { height: 1fr; }
+#info { height: auto; background: #F3E5AB; padding: 1 2 1 2; }
+#info-text { height: 3; background: #F3E5AB; }
+
+/* ---------------------------------------------------------------- reader */
+
+#reader { height: 1fr; }
+#card {
+    width: 36%;
+    min-width: 28;
+    max-width: 44;
+    background: #F3E5AB;
+    padding: 1 2;
+    scrollbar-size-vertical: 1;
+    scrollbar-color: #9D9679;
+    scrollbar-background: #F3E5AB;
+}
+#card-body { background: transparent; }
+
+/* ---------------------------------------------------------------- search */
+
+#search { padding: 1 4; height: 1fr; }
+#search-title { text-style: bold; color: #A8402F; height: 1; }
+#search-sub { color: #6E604C; height: 1; margin-bottom: 1; }
+#q {
+    background: #FFFDD0;
+    border: tall #9D9679;
+    color: #3B2F23;
+    height: 3;
+}
+#q:focus { border: tall #A8402F; }
+#q > .input--placeholder { color: #9D9679; }
+#search-count { height: 1; margin: 1 0 0 0; }
+#results {
+    height: 1fr;
+    background: #FFFDD0;
+    border: none;
+    padding: 0;
+    scrollbar-size-vertical: 1;
+    scrollbar-color: #9D9679;
+    scrollbar-background: #FFFDD0;
+}
+#results > .option-list--option { padding: 0 1; margin-bottom: 1; }
+#results > .option-list--option-highlighted { background: #F2D5AA; }
+#results:focus > .option-list--option-highlighted { background: #F2D09D; }
+
+/* ---------------------------------------------------------------- about */
+
+#about-art { height: 1fr; min-height: 8; }
+#about { height: auto; max-height: 60%; padding: 1 2; background: #FFFDD0; }
+.about-col { width: 1fr; padding: 0 2; }
+
+/* ---------------------------------------------------------------- pop-ups */
+
+ModalScreen { background: #3B2F23 45%; align: center middle; }
+
+#form {
+    width: 104;
+    max-width: 96%;
+    height: auto;
+    max-height: 96%;
+    background: #FFFDD0;
+    border: tall #3B2F23;
+    padding: 1 2;
+}
+#form.narrow { width: 64; }
+#cols { height: auto; }
+.col { width: 1fr; height: auto; padding: 0 1; }
+.form-title { text-style: bold; color: #3B2F23; height: 1; margin-bottom: 1; }
+.form-title.danger { color: #A8402F; }
+.col-title { color: #A8402F; text-style: bold; height: 1; margin-bottom: 1; }
+#form-note { height: auto; margin-top: 1; }
+.form-keys { color: #9D9679; height: 1; margin-top: 1; }
+
+#form Input, #form Select > SelectCurrent {
+    background: #F3E5AB;
+    color: #3B2F23;
+}
+#form Input:focus { background: #F2D09D; }
+#form Input > .input--placeholder { color: #9D9679; }
+#form Input > .input--suggestion { color: #9D9679; }
+#form Select { width: 1fr; }
+#form SelectCurrent, #form SelectCurrent Static { color: #3B2F23; }
+#form Select:focus > SelectCurrent { background: #F2D09D; }
+#form Select > SelectOverlay { background: #FFFDD0; }
+Field.-invalid Input { background: #F2D5AA; }
+#summary {
+    height: 6;
+    background: #F3E5AB;
+    color: #3B2F23;
+}
+#summary:focus { background: #F2D5AA; }
+#f-summary > .row { height: 6; }
+
+.buttons { height: 1; margin-top: 1; }
+Button {
+    background: #3B2F23;
+    color: #FFFDD0;
+    margin-right: 2;
+    min-width: 12;
+}
+Button:hover { background: #6E604C; }
+Button:focus { background: #A8402F; text-style: bold; }
+Button.danger { background: #A8402F; }
+Button.danger:focus { background: #7A2E2E; }
+
+#picker {
+    width: 70;
+    max-width: 96%;
+    height: 80%;
+    background: #FFFDD0;
+    border: tall #3B2F23;
+    padding: 1 2;
+}
+#pick-filter { background: #F3E5AB; color: #3B2F23; margin-bottom: 1; }
+#pick-filter:focus { background: #F2D09D; }
+#pick-list {
+    height: 1fr;
+    background: #FFFDD0;
+    border: none;
+    scrollbar-size-vertical: 1;
+    scrollbar-color: #9D9679;
+    scrollbar-background: #FFFDD0;
+}
+#pick-list > .option-list--option-highlighted { background: #F2D09D; }
+#pick-note { height: auto; }
+
+#confirm {
+    width: 64;
+    max-width: 96%;
+    height: auto;
+    background: #FFFDD0;
+    border: tall #A8402F;
+    padding: 1 2;
+}
+#confirm-body { height: auto; }
+
+Toast {
+    background: #3B2F23;
+    color: #FFFDD0;
+}
+Toast.-error { background: #A8402F; }
