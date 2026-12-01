@@ -139,58 +139,246 @@ Soviet Union.
 - `ON DELETE RESTRICT`: a writer with works, or a country/language still referenced by an event or translation, can't be deleted
 - `ON DELETE SET NULL`: deleting a country or outlet keeps the works and writers, just unlinks them
 
-## How to Run
+### Views
 
-Requires Python 3.8+. The import scripts use only the standard library; the app needs
-[Textual](https://textual.textualize.io/).
+`queries/views.sql` defines the **`catalog` view**: one row per work, joining `works`,
+`writers` and `outlets`, with columns worked out in SQL:
+
+- `section`: the shelf the work stands on (Journalism, Fiction, ...), from a `CASE` on its type and genre
+- `section_position`: that shelf's place in the bookcase, for `ORDER BY`
+- `banned_in`: every country that censored it, as one list (`group_concat` over a `DISTINCT` subquery)
+- `first_year`: when it was first censored (`MIN`)
+- `readable`: whether there is a full text, in the original or a translation (`IN` subquery)
+
+The shelves, search, filters and section counts all read from this view. `init_db.py`
+creates it, and the app recreates it each time it connects, so it is always current.
+
+## How to Install and Run, Step by Step
+
+### What you need
+
+- **Python 3.9 or newer**
+- **Git**, to download the project
+- **An internet connection**, once, for the optional full-library import (step 5)
+- **A terminal.** Any terminal works. One with true colour shows the palette exactly:
+  [Ghostty](https://ghostty.org), iTerm2, Windows Terminal or the VS Code terminal. The
+  built-in macOS Terminal works too, but rounds the colours a little.
+
+### Step 1: Install Python and Git
+
+Check whether you already have them:
 
 ```bash
-git clone <this repo> && cd comp320-sql-term-project
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-python3 init_db.py              # build forbidden_shelf.db: schema + 10 starter books
-python3 import_library.py       # + The Uncensored Library (downloads RSF's 60 MB map once)
-python3 import_banned_books.py  # + government-banned books, with Gutenberg full texts
-
-python3 shelf.py                # open the library (add --calm to turn animations off)
+python3 --version     # needs to say 3.9 or higher (on Windows: py --version)
+git --version
 ```
 
-If `forbidden_shelf.db` is missing, `shelf.py` builds the starter library first. A terminal
-with true colour (iTerm2, Ghostty, Windows Terminal, the VS Code terminal) shows the palette
-exactly; macOS Terminal rounds it to the nearest colours.
+If either is missing:
 
-Downloads are cached in `.cache/`, so later runs are fast and work offline. Both import
-scripts are safe to run again: they skip anything already in the database. To start over,
-run `init_db.py` again.
+- **macOS:** install Python from [python.org/downloads](https://www.python.org/downloads/)
+  (or `brew install python`). For Git, run `xcode-select --install`.
+- **Windows:** install Python from [python.org/downloads](https://www.python.org/downloads/)
+  and tick **"Add python.exe to PATH"** on the first screen. Install Git from
+  [git-scm.com](https://git-scm.com/download/win).
+- **Linux:** `sudo apt install python3 python3-venv git` (or your distribution's equivalent).
 
-### Using the app
+### Step 2: Download the project
 
-| Screen | Keys |
-|---|---|
-| Home | **A** full catalog, **B** search, **C** about, **D** or **Q** leave, **P** pause the dust |
-| Shelves | arrows (or the mouse) to pick a book, **Enter** or click to read, **[ ]** next and previous bookcase; filters **C** country, **A** author, **D** date, **G** genre, **R** reset; **N** add, **E** edit, **X** delete; **/** search |
-| Reader | **← →** turn pages, **T** switch between the original and translations, **B** add a censorship record, **K** remove one, **E** edit, **X** delete |
-| Search | type to search titles, writers, countries, summaries and full texts; **↓** to the results, **Enter** read, **Ctrl+S** put the results on the shelves |
-| Everywhere | **Esc** back, **H** home, **Ctrl+Q** quit |
+```bash
+git clone https://github.com/TheRoryQueen/comp320-sql-term-project.git
+cd comp320-sql-term-project
+```
 
-Every screen shows the SQL behind it in the strip under the title bar. Forms check every field
-before saving and name what to fix ("The end year has to be the same as or after the start
-year."); constraint errors from SQLite are turned into the same kind of sentence.
+Every command from here on is run inside this `comp320-sql-term-project` folder.
 
-### Tests
+### Step 3: Make a virtual environment and install Textual
+
+The app's only dependency is [Textual](https://textual.textualize.io/), the library that draws
+the interface. A virtual environment keeps it inside the project folder.
+
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Windows (PowerShell or Command Prompt):**
+
+```bat
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Your prompt now starts with `(.venv)`. If you open a new terminal later, run the
+`activate` line again before starting the app. (On Windows, use `python` wherever these
+steps say `python3`.)
+
+### Step 4: Build the database
+
+```bash
+python3 init_db.py
+```
+
+This creates `forbidden_shelf.db` from `schema.sql` (the tables) and `seed.sql` (10
+hand-written starter books), plus the `catalog` view. It takes a second, needs no internet,
+and prints how many rows each table has.
+
+### Step 5 (optional): Load the full library
+
+The starter library is enough to try every feature. For all 663 works, run the two import
+scripts. They need the internet the first time:
+
+```bash
+python3 import_library.py        # The Uncensored Library: downloads RSF's 60 MB map once
+python3 import_banned_books.py   # Wikipedia's banned-books list, plus Project Gutenberg texts
+```
+
+Each one prints what it added and the new row counts, and takes a few minutes the first
+time. Downloads are kept in `.cache/`, so running them again is quick and works offline.
+They can run in either order and are safe to repeat: anything already in the database is
+skipped.
+
+### Step 6: Start the app
+
+```bash
+python3 shelf.py
+```
+
+Make the terminal window big (at least 100 x 30) to see more shelves. If you'd rather have
+no animations, start it with `python3 shelf.py --calm`. If `forbidden_shelf.db` is missing,
+`shelf.py` builds the starter library first, so step 4 is done for you.
+
+To quit, press **Q** on the home screen, or **Ctrl+Q** anywhere.
+
+### Step 7 (optional): Run the tests
 
 ```bash
 python3 -m unittest discover tests -v
 ```
 
-64 tests, run on a temporary database (your real one is never touched). They cover the seed
-data, every constraint rejecting bad input, cascading and blocked deletes, the Minecraft file
-reader, the Wikipedia parser, failure cases (missing database, corrupt download, Gutenberg
-offline), and the full import pipeline: correct counts, no duplicates, safe to re-run, and the
-same result in either import order. `tests/test_app.py` drives the app itself with key
-presses: browsing, filters, adding a work with mistakes and then without, editing, deleting
-(and keeping), and search. The full-pipeline tests need `.cache/` filled by running
+72 tests run on a temporary copy of the database, so your real one is never touched (see
+[Tests](#tests) below). Without `.cache/` from step 5, the 12 full-import tests are skipped.
+
+### Starting over and fixing problems
+
+| Problem | What to do |
+|---|---|
+| `Forbidden Shelf needs Textual` | The virtual environment isn't active: run the `activate` line from step 3, then try again |
+| `python3: command not found` (Windows) | Use `py` or `python` instead of `python3` |
+| Colours look a little off | Use a true-colour terminal (Ghostty, iTerm2, Windows Terminal, VS Code) |
+| Scrolling or clicking does nothing | Use a terminal with mouse support (all of the ones above), or browse with the arrow keys |
+| You want a fresh library | Run `python3 init_db.py` again. This **erases** everything, including works you added, then run step 5 again to reload the full library (from `.cache/`, so offline) |
+
+## How to Use It
+
+Every screen shows the keys you can press in the bar along the bottom, and the SQL behind
+what you see in the strip under the title bar.
+
+### 1. The home screen
+
+| Key | What it does |
+|---|---|
+| **A** | Show me the full catalog (the shelves) |
+| **B** | Search |
+| **C** | About: what the library is and how big it is |
+| **D** or **Q** | Leave the library (quit) |
+| **P** | Pause the floating dust |
+
+You can also move through the menu with the arrow keys and press **Enter**.
+
+### 2. Browsing the shelves
+
+Every work is a book spine, grouped into sections (Journalism, Fiction, Nonfiction, Lives and
+memoirs, Poetry and drama, Religion, Other books, Memorials, Press freedom reports). A plaque
+on the shelf board names each section.
+
+- **Pick a book:** arrow keys, or move the mouse over a spine. The panel at the bottom shows
+  its title, writer, year, section, and where and when it was censored.
+- **Scroll the bookcase:** the mouse wheel or trackpad scrolls smoothly; **Page Up** and
+  **Page Down** jump a screen of shelves at a time.
+- **Open a book:** **Enter**, or click it.
+- A small **gold dot** on a spine means its full text can be read here.
+- Rest the mouse on Jason, the professor on the first shelf, or rest the cursor on a book
+  beside him, and he says hello.
+
+### 3. Filtering
+
+Filters can be combined; the title bar lists the ones that are on.
+
+| Key | Filter | How to use it |
+|---|---|---|
+| **C** | Country that censored it | Type to narrow the list, arrows to pick, **Enter** |
+| **A** | Author | Same as country |
+| **D** | Date of censorship | Pick an era, or type a range of years such as `1950-1990` |
+| **G** | Section (genre) | Pick a section |
+| **R** | Reset | Clears every filter |
+
+**Esc** closes a list without changing anything.
+
+### 4. Reading
+
+- **←** and **→** turn the page; **Home** and **End** jump to the first and last page.
+- **T** switches between the original text, its translations and the summary.
+- The card on the left shows the work's details, its full censorship record, and a link to
+  read, borrow or buy it when the text can't be shown here.
+
+Long books open straight away: the first pages are cut out of the text by SQL's `substr()`,
+and the rest is laid out while you read ("setting the rest of the type" by the page number).
+
+### 5. Searching
+
+Press **/** on the shelves (or **B** on the home screen) and type. The search covers titles,
+writers, countries, summaries and every word of the full texts and translations, best matches
+first, with a line of context for each.
+
+- **↓** moves into the results; **Enter** opens one.
+- **Ctrl+S** puts every match on the shelves, as a filter you can combine with the others.
+
+### 6. Adding a work
+
+On the shelves, press **N**. A form opens:
+
+1. Pick the **type** (book, article or report) and write the **title** and **writer**.
+   Country, language and outlet fields suggest names from the database as you type: press
+   **→** to accept a suggestion.
+2. Fill in the rest you know: year, genre, summary, link. Books and articles need a summary.
+3. Optionally add its first **censorship record**: the country, what happened, why, and from
+   and until which year.
+4. Press **Ctrl+S** to save, or **Esc** to cancel. Move between fields with **Tab**.
+
+If something is wrong, nothing is saved: each problem is shown in red under its field, in
+plain words ("The end year has to be the same as or after the start year."). Fix them and
+press **Ctrl+S** again. The new work appears on the shelves, already picked.
+
+### 7. Editing, censorship records and deleting
+
+| Where | Key | What it does |
+|---|---|---|
+| Shelves or reader | **E** | Edit the chosen work (same form as adding) |
+| Reader | **B** | Add a censorship record to this work |
+| Reader | **K** | Remove one of its censorship records |
+| Shelves or reader | **X** | Delete the work |
+
+Before deleting, a box shows the title and what goes with it ("This also deletes its 2
+censorship records and 1 translation"): press **Y** to delete or **N** to keep it.
+
+### 8. Getting around
+
+**Esc** goes back one screen, **H** goes home, and **Ctrl+Q** quits from anywhere.
+
+### Tests
+
+The 72 tests run on a temporary database (your real one is never touched). They cover the
+seed data, every constraint rejecting bad input, cascading and blocked deletes, every named
+query in `queries/` against the real schema, the Minecraft file reader, the Wikipedia parser,
+failure cases (missing database, corrupt download, Gutenberg offline), and the full import
+pipeline: correct counts, no duplicates, safe to re-run, and the same result in either import
+order. `tests/test_app.py` drives the app itself with key presses: browsing, smooth scrolling,
+the professor's greeting, filters, adding a work with mistakes and then without, editing,
+deleting (and keeping), and search. The full-pipeline tests need `.cache/` filled by running
 the import scripts once.
 
 ## Files
@@ -204,7 +392,7 @@ the import scripts once.
 | `queries/edits.sql` | Adding, editing and deleting works and censorship events, and the lookups that check the forms |
 | `queries/import.sql` | What the two import scripts run to fill the library |
 | `forbidden_shelf/queries.py` | Reads the named queries (`-- name: ...`) in `queries/` into a dictionary, so no SQL is written in the Python |
-| `init_db.py` | Builds the database from `schema.sql` and `seed.sql` |
+| `init_db.py` | Builds the database from `schema.sql`, `seed.sql` and `queries/views.sql` |
 | `import_library.py` | Reads every book out of RSF's Minecraft map and loads the articles and reports |
 | `library_manifest.py` | Hand-checked catalog of which Minecraft books make up each article (by their x, y, z position), with writer, outlet, year and censorship history |
 | `import_banned_books.py` | Loads Wikipedia's list of government-banned books, summaries, languages and Gutenberg texts |
