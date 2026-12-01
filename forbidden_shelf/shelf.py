@@ -18,7 +18,10 @@ from .widgets import PixelView
 BACK = "#6B5239"          # the back panel inside the case
 BACK_LINE = "#5E4630"
 GOLD = "#F6C76E"
-JASON_SAYS = "Hello, my name is Jason!"
+# Who on the shelves talks, what they say, and which pixel row of them the bubble's tail
+# points at (Jason's mouth, the cat's face).
+SAYS = {"professor": "Hello, my name is Jason!", "cat": "Meow!"}
+MOUTH_ROW = {"professor": 5, "cat": 2}
 
 
 def h32(*parts) -> int:
@@ -79,11 +82,13 @@ class Bookcase(PixelView):
         self._ease = None
         self._mouse: tuple[int, int] | None = None
         # Jason
-        self.jason: tuple[int, int, int, int] | None = None    # x, w, top px, bottom px
-        self.jason_near: set[int] = set()                      # the books either side of him
-        self.mouse_on_jason = False
-        self.bubble = False
+        # the ones who talk: kind -> (x, w, top px, bottom px), and the books beside each
+        self.speakers: dict[str, tuple[int, int, int, int]] = {}
+        self.speaker_near: dict[str, set[int]] = {}
+        self.mouse_on: str | None = None          # the speaker under the mouse
+        self.speaking: str | None = None          # whose bubble is showing
         self._linger = None
+        self._linger_for: str | None = None
 
     # ---------------------------------------------------------------- data
 
@@ -144,16 +149,19 @@ class Bookcase(PixelView):
         g = self.geometry
         bz, crown = g["bz"], g["crown"]
         slots, props, plaques = [], [], []
-        self.jason, self.jason_near = None, set()
+        self.speakers, self.speaker_near = {}, {}
         used: set[str] = set()                           # each ornament appears only once
         layout: dict[str, list[int]] = {}
 
-        def place(kind: str, x: int, s: int, bottom_px: int) -> int:
+        def place(kind: str, x: int, s: int, bottom_px: int, near: set[int]) -> int:
             """Put one ornament down if it fits; returns the new x."""
             pw, ph = art.prop_size(kind)
             if ph <= bz * 2 - 1 and x + pw + 4 < g["x1"] - 1 and not self._crosses(x, pw + 2):
                 props.append(Prop(kind, x + 1, s, bottom_px))
                 used.add(kind)
+                if kind in SAYS:
+                    self.speakers[kind] = (x + 1, pw, bottom_px - ph, bottom_px)
+                    self.speaker_near[kind] = near
                 return x + pw + 2
             return x
 
@@ -180,11 +188,11 @@ class Bookcase(PixelView):
                 if i - start in spots:
                     left = [k for k in choices if k not in used]
                     if left:
-                        x = place(left[0], x, s, bottom_px)
+                        x = place(left[0], x, s, bottom_px, {i - 1, i})
                 if s == 0 and x > 30 and self.jason is None and bz >= 7 and not self._crosses(x, 12):
                     props.append(Prop("professor", x + 1, s, bottom_px))
-                    self.jason = (x + 1, 9, bottom_px - 2 - 12, bottom_px)
-                    self.jason_near = {i - 1, i}
+                    self.speakers["professor"] = (x + 1, 9, bottom_px - 2 - 12, bottom_px)
+                    self.speaker_near["professor"] = {i - 1, i}
                     x += 12
                 bw = 3 if (len(b["title"]) > 26 or h32(b["work_id"]) % 3 == 0) else 2
                 while self._crosses(x, bw):
@@ -202,7 +210,7 @@ class Bookcase(PixelView):
             if i == len(self.books) or self.books[i]["section"] != section:
                 # the section ends on this shelf: any ornaments still to show go after its books
                 for kind in [k for k in choices if k not in used]:
-                    x = place(kind, x + 1, s, bottom_px) - 1
+                    x = place(kind, x + 1, s, bottom_px, {i - 1}) - 1
             s += 1
         self.slots, self.props, self.plaques = slots, props, plaques
         self.n_shelves = max(s, g["n_view"])            # empty shelves fill out a short case
@@ -302,17 +310,20 @@ class Bookcase(PixelView):
         elif p.kind == "professor":
             top = art.book_stack(c, p.x - 1, bottom, 11, 1, 99)
             sprite = [r for i, r in enumerate(art.PROFESSOR) if i != 6]
-            if self.bubble and int(t * 3) % 2:             # Jason's mouth moves while he talks
+            if self.speaking == "professor" and int(t * 3) % 2:   # his mouth moves as he talks
                 sprite[5] = "..SmmmS.."
             c.sprite(sprite, p.x, top - len(sprite), art.PROFESSOR_PAL)
         elif p.kind in art.PROPS:
             sprite, pal = art.PROPS[p.kind]
-            if p.kind == "cat" and int(t * 5) % 17 == 0:       # the cat blinks
-                pal = dict(pal, w=pal["K"])
+            if p.kind == "cat":
+                if int(t * 5) % 17 == 0:                         # the cat blinks
+                    pal = dict(pal, w=pal["K"])
+                if self.speaking == "cat" and int(t * 4) % 2:    # and flicks its tail as it meows
+                    sprite = sprite[:2] + ["KwKwK....K", "KKKKKKKKKK"] + sprite[4:-1] + ["..KK..KK.."]
             c.sprite(sprite, p.x, bottom - len(sprite), pal)
 
     def post_process(self, c: Canvas) -> list[Strip]:
-        """Turn pixels into cells, then letter the shelf plaques and Jason's speech bubble."""
+        """Turn pixels into cells, then letter the shelf plaques and any speech bubble."""
         rows = c.h // 2
         # (x, row) -> (char, fg, bg); a bg of "top"/"bottom" borrows that half of the pixel cell
         over: dict[tuple[int, int], tuple[str, str, str]] = {}
@@ -323,8 +334,8 @@ class Bookcase(PixelView):
                 for k, ch in enumerate(f" {label} "):
                     if x + k < limit:
                         over[(x + k, r)] = (ch, INK, SUNSET)
-        if self.bubble and self.jason:
-            self._bubble(over, rows, limit)
+        if self.speaking in self.speakers:
+            self._bubble(self.speaking, over, rows, limit)
         out = []
         for ry in range(rows):
             top_row, bot_row = c.px[2 * ry], c.px[2 * ry + 1]
@@ -351,12 +362,12 @@ class Bookcase(PixelView):
             out.append(Strip(segs, c.w))
         return out
 
-    def _bubble(self, over: dict, rows: int, limit: int) -> None:
-        """A rounded cream bubble beside Jason's head, its tail pointing at his mouth."""
-        jx, jw, jtop, _ = self.jason
-        text = f" {JASON_SAYS} "
+    def _bubble(self, who: str, over: dict, rows: int, limit: int) -> None:
+        """A rounded cream bubble beside a speaker's head, its tail pointing at the mouth."""
+        jx, jw, jtop, _ = self.speakers[who]
+        text = f" {SAYS[who]} "
         n = len(text)
-        mid = (jtop + 5) // 2 - self.view_row          # the row with his mouth in it
+        mid = (jtop + MOUTH_ROW[who]) // 2 - self.view_row   # the row with the mouth in it
         if jx + jw + 1 + n < limit:                  # room on his right
             bx, tail, tx = jx + jw + 1, "◀", jx + jw
         else:                                        # otherwise on his left
@@ -398,7 +409,7 @@ class Bookcase(PixelView):
     def _scrolled(self) -> None:
         self.hover = None
         if self._mouse:
-            self._check_jason(*self._mouse)
+            self._check_mouse(*self._mouse)
         self.redraw()
 
     def _scroll(self, d: int) -> None:
@@ -505,7 +516,7 @@ class Bookcase(PixelView):
 
     def on_mouse_move(self, event: events.MouseMove) -> None:
         self._mouse = (event.x, event.y)
-        self._check_jason(event.x, event.y)
+        self._check_mouse(event.x, event.y)
         idx = self._at(event.x, event.y)
         if idx != self.hover:
             self.hover = idx
@@ -517,7 +528,7 @@ class Bookcase(PixelView):
 
     def on_leave(self, event: events.Leave) -> None:
         self._mouse = None
-        self._check_jason(-1, -1)
+        self._check_mouse(-1, -1)
         if self.hover is not None:
             self.hover = None
             self.redraw()
@@ -528,33 +539,47 @@ class Bookcase(PixelView):
             self.goto(idx)
             self.post_message(self.Opened(idx))
 
-    # ---------------------------------------------------------------- Jason
+    # ---------------------------------------------------------------- talking
 
-    def _check_jason(self, x: int, y: int) -> None:
-        on = False
-        if self.jason:
-            jx, jw, jtop, jbottom = self.jason
-            cy = y + self.view_row
-            on = jx <= x < jx + jw and jtop // 2 <= cy <= (jbottom - 1) // 2
-        if on != self.mouse_on_jason:
-            self.mouse_on_jason = on
+    @property
+    def jason(self) -> tuple[int, int, int, int] | None:
+        return self.speakers.get("professor")
+
+    @property
+    def bubble(self) -> bool:
+        return self.speaking is not None
+
+    def _check_mouse(self, x: int, y: int) -> None:
+        """Note which speaker, if any, is under the mouse."""
+        on = None
+        cy = y + self.view_row
+        for who, (sx, sw, stop, sbottom) in self.speakers.items():
+            if sx <= x < sx + sw and stop // 2 <= cy <= (sbottom - 1) // 2:
+                on = who
+        if on != self.mouse_on:
+            self.mouse_on = on
             self._check_linger()
 
     def _check_linger(self) -> None:
-        """Rest the mouse on Jason, or the cursor on a book beside him, and he says hello."""
-        wanted = self.jason is not None and (self.mouse_on_jason or self.cursor in self.jason_near)
-        if wanted:
-            if not self.bubble and self._linger is None:
-                self._linger = self.set_timer(self.LINGER, self._say_hello)
+        """Rest the mouse on Jason or the cat, or the cursor on a book beside one, and they
+        speak up after a moment."""
+        wanted = self.mouse_on
+        if wanted is None:
+            wanted = next((who for who, near in self.speaker_near.items()
+                           if self.cursor in near), None)
+        if wanted == self.speaking or (wanted and wanted == self._linger_for):
             return
         if self._linger:
             self._linger.stop()
-            self._linger = None
-        if self.bubble:
-            self.bubble = False
+            self._linger, self._linger_for = None, None
+        if self.speaking:
+            self.speaking = None
             self.redraw()
+        if wanted:
+            self._linger_for = wanted
+            self._linger = self.set_timer(self.LINGER, lambda: self._speak(wanted))
 
-    def _say_hello(self) -> None:
-        self._linger = None
-        self.bubble = True
+    def _speak(self, who: str) -> None:
+        self._linger, self._linger_for = None, None
+        self.speaking = who
         self.redraw()

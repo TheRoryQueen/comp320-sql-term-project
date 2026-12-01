@@ -244,6 +244,27 @@ class TestScreens(StarterDB):
             self.assertEqual(case.view_row, 0)
         self.run_app(script)
 
+    def test_the_cat_meows_when_you_linger(self):
+        for n in range(40):
+            db.create_work(self.conn, dict(GOOD_WORK, title=f"Book {n}"))
+
+        async def script(app, pilot):
+            from types import SimpleNamespace
+            from forbidden_shelf.shelf import SAYS
+            await pilot.press("a")
+            case = app.screen.query_one("Bookcase")
+            self.assertIn("cat", case.speakers)       # Fiction has the cat
+            cx, cw, ctop, cbottom = case.speakers["cat"]
+            case.glide_to(ctop // 2 - 2, smooth=False)
+            case.on_mouse_move(SimpleNamespace(x=cx + 2, y=ctop // 2 + 1 - case.view_row))
+            self.assertIsNone(case.speaking)            # not straight away
+            await pilot.pause(case.LINGER + 0.3)
+            self.assertEqual(case.speaking, "cat")
+            self.assertEqual(SAYS["cat"], "Meow!")
+            case.on_mouse_move(SimpleNamespace(x=0, y=0))
+            self.assertIsNone(case.speaking)
+        self.run_app(script)
+
     def test_jason_says_hello_when_you_linger(self):
         for n in range(40):
             db.create_work(self.conn, dict(GOOD_WORK, title=f"Book {n}"))
