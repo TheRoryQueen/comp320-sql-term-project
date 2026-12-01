@@ -860,7 +860,7 @@ class SearchScreen(Screen):
             self.notify("Search for something first.")
             return
         q = self.query_one("#q", Input).value.strip()
-        f = db.Filters(work_ids=[r["work_id"] for r in self.results], query=q)
+        f = db.Filters(query=q)
         self.app.go(lambda: ShelfScreen(f))
 
 

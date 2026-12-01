@@ -48,15 +48,16 @@ class TestSqlFiles(StarterDB):
 
     def test_every_named_query_compiles(self):
         from forbidden_shelf.queries import Q
-        self.assertGreater(len(Q.names()), 50)
-        for name in Q.names():
+        self.assertGreater(len(Q), 50)
+        for name in sorted(Q):
             with self.subTest(query=name):
                 sql = Q[name]
                 params = {p: None for p in __import__("re").findall(r":([a-z_]+)", sql)}
                 self.conn.execute("EXPLAIN " + sql, params)     # parses and plans, runs nothing
 
     def test_section_order_matches_the_app(self):
-        order = [r[0] for r in self.conn.execute("SELECT section FROM section_order ORDER BY position")]
+        cases = (__import__("pathlib").Path(db.ROOT, "queries", "views.sql")).read_text()
+        order = __import__("re").findall(r"WHEN '([^']+)'\s+THEN \d", cases)
         self.assertEqual(order, db.SECTIONS)
 
     def test_parse_rejects_a_name_used_twice(self):
@@ -68,6 +69,13 @@ class TestSqlFiles(StarterDB):
 
 
 class TestQueries(StarterDB):
+    def test_a_search_on_the_shelves_matches_the_search(self):
+        for term in ["Orwell", "Iran", "freedom"]:
+            found, _ = db.search(self.conn, term)
+            shelved, _ = db.catalog(self.conn, db.Filters(query=term))
+            self.assertEqual(sorted(r["work_id"] for r in found),
+                             sorted(r["work_id"] for r in shelved), term)
+
     def test_text_slice_cuts_in_sql(self):
         wid = db.create_work(self.conn, GOOD_WORK)
         self.conn.execute("UPDATE works SET full_text = ? WHERE work_id = ?", ("abcdefghij" * 100, wid))

@@ -4,21 +4,26 @@
 
 -- name: catalog
 -- The shelves. Each filter is optional: a NULL parameter switches it off.
--- :work_ids is a JSON list of ids (a search result put on the shelves), unpacked by json_each.
-SELECT c.*
+-- :q is a search put on the shelves: the same match as the search query below.
+SELECT *
 FROM catalog c
-JOIN section_order so ON so.section = c.section
 WHERE (:section IS NULL OR c.section = :section)
   AND (:writer_id IS NULL OR c.writer_id = :writer_id)
-  AND (:country_id IS NULL OR EXISTS (
-          SELECT 1 FROM censorship_events e
-          WHERE e.work_id = c.work_id AND e.country_id = :country_id))
-  AND ((:year_from IS NULL AND :year_to IS NULL) OR EXISTS (
-          SELECT 1 FROM censorship_events e
-          WHERE e.work_id = c.work_id
-            AND e.year_start BETWEEN COALESCE(:year_from, 0) AND COALESCE(:year_to, 9999)))
-  AND (:work_ids IS NULL OR c.work_id IN (SELECT value FROM json_each(:work_ids)))
-ORDER BY so.position, c.title COLLATE NOCASE;
+  AND (:country_id IS NULL OR c.work_id IN (
+          SELECT e.work_id FROM censorship_events e
+          WHERE e.country_id = :country_id))
+  AND (:year_from IS NULL OR c.work_id IN (
+          SELECT e.work_id FROM censorship_events e
+          WHERE e.year_start BETWEEN :year_from AND :year_to))
+  AND (:q IS NULL OR c.work_id IN (
+          SELECT w.work_id
+          FROM works w
+          JOIN catalog c2 ON c2.work_id = w.work_id
+          WHERE c2.title LIKE :q OR c2.writer LIKE :q OR c2.banned_in LIKE :q
+             OR w.summary LIKE :q OR w.full_text LIKE :q
+             OR w.work_id IN (SELECT t.work_id FROM translations t
+                              WHERE t.translated_title LIKE :q OR t.full_text LIKE :q)))
+ORDER BY c.section_position, c.title COLLATE NOCASE;
 
 
 -- name: section_counts
@@ -45,9 +50,8 @@ FROM catalog c
 JOIN works w ON w.work_id = c.work_id
 WHERE c.title LIKE :q OR c.writer LIKE :q OR c.banned_in LIKE :q
    OR w.summary LIKE :q OR w.full_text LIKE :q
-   OR EXISTS (SELECT 1 FROM translations t
-              WHERE t.work_id = w.work_id
-                AND (t.translated_title LIKE :q OR t.full_text LIKE :q))
+   OR w.work_id IN (SELECT t.work_id FROM translations t
+                    WHERE t.translated_title LIKE :q OR t.full_text LIKE :q)
 ORDER BY CASE matched_in
              WHEN 'title' THEN 0 WHEN 'writer' THEN 1 WHEN 'country' THEN 2
              WHEN 'summary' THEN 3 ELSE 4
@@ -120,22 +124,26 @@ WHERE t.work_id = :work_id
 ORDER BY l.name;
 
 
--- name: full_text
--- The whole text of a work (:translation_id NULL) or of one of its translations.
-SELECT full_text FROM works
-WHERE work_id = :work_id AND :translation_id IS NULL
-UNION ALL
-SELECT full_text FROM translations
-WHERE translation_id = :translation_id;
+-- name: work_text
+-- The whole original text of a work.
+SELECT full_text FROM works WHERE work_id = :work_id;
 
 
--- name: text_slice
+-- name: translation_text
+SELECT full_text FROM translations WHERE translation_id = :translation_id;
+
+
+-- name: work_text_slice
 -- Part of a text, cut out by substr(), and the length of the whole thing. A banned novel
 -- can run to half a megabyte, so the reader asks for the opening first and shows it at once.
-SELECT substr(full_text, :start, :length), length(full_text) FROM works
-WHERE work_id = :work_id AND :translation_id IS NULL
-UNION ALL
-SELECT substr(full_text, :start, :length), length(full_text) FROM translations
+SELECT substr(full_text, :start, :length), length(full_text)
+FROM works
+WHERE work_id = :work_id;
+
+
+-- name: translation_text_slice
+SELECT substr(full_text, :start, :length), length(full_text)
+FROM translations
 WHERE translation_id = :translation_id;
 
 

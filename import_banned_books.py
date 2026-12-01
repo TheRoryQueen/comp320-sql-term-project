@@ -331,7 +331,7 @@ class Loader:
     def find_book(self, title, author):
         """Match against books already in the database (e.g. the seed books)."""
         key, surname = norm(title), (norm(author).split() or [""])[-1]
-        for wid, t, w in self.c.execute(Q.import_books_with_writers):
+        for wid, t, w in self.c.execute(Q["import_books_with_writers"]):
             if norm(t) == key and (not surname or surname in norm(w or "")):
                 return wid
         return None
@@ -349,6 +349,7 @@ def main():
     print(f"{len(rows)} bans, {len({(norm(r['title']), r['author']) for r in rows})} distinct books")
 
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     L = Loader(conn)
     english = L.language("English")
@@ -419,7 +420,7 @@ def main():
     conn.commit()
     print(f"Added {L.added['works']} books, {L.added['events']} bans, {L.added['translations']} translations; "
           f"{L.added['texts']} books got full text")
-    for t, n in conn.execute(Q.table_counts):
+    for t, n in dict(conn.execute(Q["table_counts"]).fetchone()).items():
         print(f"  {t:<18} {n} rows")
     conn.close()
 

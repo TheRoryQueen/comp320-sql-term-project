@@ -411,10 +411,11 @@ def main():
     books, by_pos = read_books()
     print(f"Found {len(books)} books in the map")
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     added = load(conn, books, by_pos)
     print(f"Added {added['works']} works, {added['translations']} translations, {added['events']} censorship events")
-    for t, n in conn.execute(Q.table_counts):
+    for t, n in dict(conn.execute(Q["table_counts"]).fetchone()).items():
         print(f"  {t:<18} {n} rows")
     conn.close()
 

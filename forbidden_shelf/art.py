@@ -532,8 +532,207 @@ SCALES = [
 ]
 SCALES_PAL = {"o": "#C8963E", "P": GLOW_DEEP}
 
+RADIO = [
+    "......a..",
+    ".....a...",
+    "WWWWWWWWW",
+    "WgggWkkkW",
+    "WgggWkokW",
+    "WgggWkkkW",
+    "WWWWWWWWW",
+]
+RADIO_PAL = {"W": "#B0603A", "g": "#8A6A43", "k": CREAM, "o": INK, "a": "#7D8589"}
+
+NEWSPAPER = [
+    "NNNNNNNNN",
+    "NkkkkkNlN",
+    "NlllllNlN",
+    "NlllllNlN",
+    "NkkkNNNlN",
+    "NNNNNNNNN",
+]
+NEWSPAPER_PAL = {"N": CREAM, "k": INK, "l": KHAKI}
+
+LAMP = [
+    "....F....",
+    "...GGG...",
+    "H.GGGGG.S",
+    "HGGgGGGSS",
+    ".GGGGGGS.",
+    "..GGGGG..",
+    "...ddd...",
+]
+LAMP_PAL = {"G": "#C8963E", "g": GLOW, "H": "#C8963E", "S": "#C8963E", "F": "#E6D3EC",
+            "d": WOOD_DARK}
+
+ROCKET = [
+    "..R..",
+    ".RRR.",
+    ".WWW.",
+    ".WbW.",
+    ".WWW.",
+    ".WWW.",
+    "RWWWR",
+    "R.f.R",
+    "..F..",
+]
+ROCKET_PAL = {"R": STAMP, "W": "#DDE7EA", "b": "#3E5C63", "f": GLOW, "F": GLOW_DEEP}
+
+MUSHROOM = [
+    "..RRR..",
+    ".RwRRR.",
+    "RRRRwRR",
+    "RwRRRRR",
+    "..sss..",
+    "..sss..",
+    ".sssss.",
+]
+MUSHROOM_PAL = {"R": STAMP, "w": CREAM, "s": SUNSET_LIGHT}
+
+TELESCOPE = [
+    ".......BB",
+    ".....TTTB",
+    "...TTTT..",
+    ".TTTT....",
+    "EE.l.....",
+    "...l.....",
+    "..l.l....",
+    ".l...l...",
+]
+TELESCOPE_PAL = {"T": "#C8963E", "B": INK, "E": INK, "l": WOOD_DEEP}
+
+ABACUS = [
+    "WWWWWWWW",
+    "WrrlllrW",
+    "WlbblllW",
+    "WllgglgW",
+    "WylllyyW",
+    "WWWWWWWW",
+    "W......W",
+]
+ABACUS_PAL = {"W": WOOD_DARK, "l": KHAKI, "r": STAMP, "b": "#3E5C63", "g": "#46603F",
+              "y": "#C8963E"}
+
+LETTER = [
+    "EEEEEEEEE",
+    "EeEEEEEeE",
+    "EEeEEEeEE",
+    "EEEeSeEEE",
+    "EEEESEEEE",
+    "EEEEEEEEE",
+]
+LETTER_PAL = {"E": CREAM, "e": KHAKI, "S": STAMP}
+
+MEDAL = [
+    "rr...bb",
+    ".rr.bb.",
+    "..rbb..",
+    "...o...",
+    "..ooo..",
+    ".ooGoo.",
+    ".oGGGo.",
+    ".ooGoo.",
+    "..ooo..",
+]
+MEDAL_PAL = {"r": STAMP, "b": "#2F3E55", "o": "#C8963E", "G": GLOW}
+
+LYRE = [
+    "G.....G",
+    "GG...GG",
+    ".G...G.",
+    ".GsssG.",
+    ".GsssG.",
+    ".GsssG.",
+    "..GsG..",
+    "..GGG..",
+    ".BBBBB.",
+]
+LYRE_PAL = {"G": "#C8963E", "s": KHAKI, "B": WOOD_DARK}
+
+DOVE = [
+    "..WW.....",
+    ".WkWW....",
+    "oWWWWW...",
+    "..WWWWWWW",
+    "...WWWWW.",
+    "....l.l..",
+]
+DOVE_PAL = {"W": CREAM, "k": INK, "o": GLOW_DEEP, "l": "#C9604B"}
+
+APPLE = [
+    "..sl.",
+    ".RRR.",
+    "RRwRR",
+    "RRRRR",
+    "RRRRR",
+    ".RRR.",
+]
+APPLE_PAL = {"s": WOOD_DEEP, "l": "#83945E", "R": STAMP, "w": "#C9604B"}
+
+SNOW_GLOBE = [
+    "..ggg..",
+    ".gwgwg.",
+    "gwgTgwg",
+    "ggTTTgg",
+    ".gTTTg.",
+    "..ggg..",
+    ".WWWWW.",
+    "WWWWWWW",
+]
+SNOW_GLOBE_PAL = {"g": "#BFD4D6", "w": "#FFFFFF", "T": "#46603F", "W": WOOD_DARK}
+
+WREATH = [
+    "..GGGGG..",
+    ".GgGGGgG.",
+    "GG.....GG",
+    "Gr.....rG",
+    "GG.....GG",
+    ".GgGGGgG.",
+    "..GGrGG..",
+    "...rrr...",
+    "..r...r..",
+]
+WREATH_PAL = {"G": "#46603F", "g": "#83945E", "r": STAMP}
+
+MEGAPHONE = [
+    ".......M",
+    ".....MMM",
+    "HHMMMMMM",
+    "HHMMMMMM",
+    ".h...MMM",
+    ".h.....M",
+]
+MEGAPHONE_PAL = {"M": STAMP, "H": INK, "h": INK}
+
+PADLOCK = [
+    "..sss..",
+    ".s...s.",
+    ".s...s.",
+    "LLLLLLL",
+    "LLLkLLL",
+    "LLLkLLL",
+    "LLLLLLL",
+]
+PADLOCK_PAL = {"s": "#8C8C8C", "L": "#C8963E", "k": INK}
+
 PROPS = {
     # name: (sprite, palette)
+    "radio": (RADIO, RADIO_PAL),
+    "newspaper": (NEWSPAPER, NEWSPAPER_PAL),
+    "lamp": (LAMP, LAMP_PAL),
+    "rocket": (ROCKET, ROCKET_PAL),
+    "mushroom": (MUSHROOM, MUSHROOM_PAL),
+    "telescope": (TELESCOPE, TELESCOPE_PAL),
+    "abacus": (ABACUS, ABACUS_PAL),
+    "letter": (LETTER, LETTER_PAL),
+    "medal": (MEDAL, MEDAL_PAL),
+    "lyre": (LYRE, LYRE_PAL),
+    "dove": (DOVE, DOVE_PAL),
+    "apple": (APPLE, APPLE_PAL),
+    "snow globe": (SNOW_GLOBE, SNOW_GLOBE_PAL),
+    "wreath": (WREATH, WREATH_PAL),
+    "megaphone": (MEGAPHONE, MEGAPHONE_PAL),
+    "padlock": (PADLOCK, PADLOCK_PAL),
     "globe": (GLOBE, GLOBE_PAL),
     "plant": (PLANT, PLANT_PAL),
     "cat": (CAT, CAT_PAL),
@@ -555,19 +754,19 @@ PROPS = {
     "scales": (SCALES, SCALES_PAL),
 }
 
-# Which ornaments turn up in which section of the library.
+# Which ornaments turn up in which section of the library. Each one appears once in the
+# whole bookcase, so no ornament is in two sections' lists.
 SECTION_PROPS = {
-    "Journalism": ["typewriter", "camera", "microphone", "inkwell"],
-    "Fiction": ["potion", "crystal ball", "teapot", "cat", "candle"],
-    "Nonfiction": ["magnifier", "globe", "hourglass", "stack"],
-    "Lives and memoirs": ["frame", "inkwell", "clock", "plant"],
-    "Poetry and drama": ["masks", "rose", "inkwell", "candle"],
-    "Religion": ["candle", "lantern", "bell", "rose"],
-    "Other books": ["plant", "hourglass", "stack", "cat", "globe"],
-    "Memorials": ["candle", "rose", "lantern"],
-    "Press freedom reports": ["globe", "scales", "flag", "magnifier"],
+    "Journalism": ["typewriter", "camera", "microphone", "radio", "newspaper"],
+    "Fiction": ["crystal ball", "potion", "teapot", "lamp", "rocket", "mushroom", "cat"],
+    "Nonfiction": ["magnifier", "telescope", "globe", "abacus", "hourglass"],
+    "Lives and memoirs": ["frame", "letter", "clock", "medal", "inkwell"],
+    "Poetry and drama": ["masks", "lyre", "rose"],
+    "Religion": ["lantern", "bell", "dove"],
+    "Other books": ["plant", "apple", "snow globe", "stack"],
+    "Memorials": ["candle", "wreath"],
+    "Press freedom reports": ["scales", "flag", "megaphone", "padlock"],
 }
-DEFAULT_PROPS = ["globe", "plant", "candle", "cat", "hourglass", "stack"]
 
 
 def prop_size(kind: str) -> tuple[int, int]:

@@ -133,14 +133,30 @@ class Bookcase(PixelView):
             dividers.add(x)
             x += bay + 1
         self.geometry = dict(bz=bz, crown=crown, n_view=n_view, x0=x0, x1=x1, dividers=dividers)
-        self._pack()
+        # Pack once without ornaments to see how the books fall on the shelves, then again
+        # sharing each section's ornaments out evenly over its shelves, so every one shows.
+        self._pack(self._pack(None))
 
-    def _pack(self) -> None:
+    def _pack(self, plan: dict[str, list[int]] | None) -> dict[str, list[int]]:
+        """Lay the books out on shelves. plan gives, for each section, how many books stood
+        on each of its shelves last time (None: no ornaments yet). Returns the same for
+        this layout."""
         g = self.geometry
         bz, crown = g["bz"], g["crown"]
         slots, props, plaques = [], [], []
         self.jason, self.jason_near = None, set()
-        used: dict[str, int] = {}                        # ornaments placed per section
+        used: set[str] = set()                           # each ornament appears only once
+        layout: dict[str, list[int]] = {}
+
+        def place(kind: str, x: int, s: int, bottom_px: int) -> int:
+            """Put one ornament down if it fits; returns the new x."""
+            pw, ph = art.prop_size(kind)
+            if ph <= bz * 2 - 1 and x + pw + 4 < g["x1"] - 1 and not self._crosses(x, pw + 2):
+                props.append(Prop(kind, x + 1, s, bottom_px))
+                used.add(kind)
+                return x + pw + 2
+            return x
+
         i, s = 0, 0
         while i < len(self.books):
             shelf_top = crown + s * (bz + 1)             # cell row
@@ -149,22 +165,22 @@ class Bookcase(PixelView):
             section = self.books[i]["section"]
             if i == 0 or self.books[i - 1]["section"] != section:
                 plaques.append((x, shelf_top + bz, section.upper()))
-            choices = art.SECTION_PROPS.get(section, art.DEFAULT_PROPS)
-            first_on_shelf, start = True, i
+            choices = art.SECTION_PROPS.get(section, []) if plan is not None else []
+            nth = len(layout.setdefault(section, []))    # which of this section's shelves
+            before = plan.get(section, []) if plan else []
+            # this shelf's share of the section's ornaments, spread evenly along its books
+            q = -(-len(choices) // max(1, len(before))) + (1 if choices else 0)   # one spare
+            n = before[nth] if nth < len(before) else 40
+            spots = {max(1, round((j + 1) * n / (q + 1))) for j in range(q)}
+            start = i
             while i < len(self.books):
                 b = self.books[i]
                 if b["section"] != section:
                     break
-                # now and then an ornament that suits the section
-                if not first_on_shelf and h32(s, x, section) % 9 == 0:
-                    # take the section's ornaments in turn, so they don't repeat
-                    n = used.get(section, h32(section))
-                    kind = choices[n % len(choices)]
-                    pw, ph = art.prop_size(kind)
-                    if ph <= bz * 2 - 1 and x + pw + 4 < g["x1"] - 1 and not self._crosses(x, pw + 2):
-                        props.append(Prop(kind, x + 1, s, bottom_px))
-                        used[section] = n + 1
-                        x += pw + 2
+                if i - start in spots:
+                    left = [k for k in choices if k not in used]
+                    if left:
+                        x = place(left[0], x, s, bottom_px)
                 if s == 0 and x > 30 and self.jason is None and bz >= 7 and not self._crosses(x, 12):
                     props.append(Prop("professor", x + 1, s, bottom_px))
                     self.jason = (x + 1, 9, bottom_px - 2 - 12, bottom_px)
@@ -180,13 +196,18 @@ class Bookcase(PixelView):
                 slots.append(Slot(i, x, bw, s, bottom_px - height, bottom_px, colour))
                 x += bw
                 i += 1
-                first_on_shelf = False
             if i == start:                               # too narrow to fit even one book
                 break
+            layout[section].append(i - start)
+            if i == len(self.books) or self.books[i]["section"] != section:
+                # the section ends on this shelf: any ornaments still to show go after its books
+                for kind in [k for k in choices if k not in used]:
+                    x = place(kind, x + 1, s, bottom_px) - 1
             s += 1
         self.slots, self.props, self.plaques = slots, props, plaques
         self.n_shelves = max(s, g["n_view"])            # empty shelves fill out a short case
         g["content_h"] = crown + self.n_shelves * (bz + 1) + 1
+        return layout
 
     def _crosses(self, x: int, w: int) -> bool:
         return any(x <= d < x + w for d in self.geometry["dividers"])

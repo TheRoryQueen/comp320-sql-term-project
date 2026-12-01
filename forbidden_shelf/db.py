@@ -8,13 +8,12 @@ The screens never write SQL themselves: they call these functions.
 from __future__ import annotations
 
 import datetime
-import json
 import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .queries import Q
+from .queries import Q, read_sql_file
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "forbidden_shelf.db"
@@ -26,8 +25,8 @@ ACTIONS = ["banned", "blocked", "removed", "outlet_shut_down", "writer_jailed",
 REASONS = ["political", "religious", "obscenity", "other"]
 STATUSES = ["active", "exiled", "imprisoned", "killed", "deceased"]
 
-# Shelf sections, in the order they stand in the library (the section_order view in
-# queries/views.sql holds the same order for the ORDER BY).
+# Shelf sections, in the order they stand in the library (section_position in the
+# catalog view, queries/views.sql, holds the same order for the ORDER BY).
 SECTIONS = ["Journalism", "Fiction", "Nonfiction", "Lives and memoirs", "Poetry and drama",
             "Religion", "Other books", "Memorials", "Press freedom reports"]
 
@@ -50,12 +49,11 @@ class Filters:
     year_from: int | None = None
     year_to: int | None = None
     section: str = ""
-    work_ids: list[int] | None = None     # a search result put on the shelves
-    query: str = ""
+    query: str = ""                       # a search put on the shelves
 
     def active(self) -> bool:
         return any([self.country_id, self.writer_id, self.year_from is not None,
-                    self.year_to is not None, self.section, self.work_ids is not None])
+                    self.year_to is not None, self.section, self.query])
 
     def chips(self) -> list[str]:
         out = []
@@ -85,7 +83,7 @@ def connect(path: Path | str = DB_PATH) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(Q.script("views.sql"))      # the catalog view, for this connection
+    conn.executescript(read_sql_file("views.sql"))   # make sure the catalog view is current
     return conn
 
 
@@ -102,9 +100,10 @@ def catalog_query(f: Filters) -> Query:
         "section": f.section or None,
         "writer_id": f.writer_id or None,
         "country_id": f.country_id or None,
-        "year_from": f.year_from if year_on else None,
-        "year_to": f.year_to if year_on else None,
-        "work_ids": json.dumps(f.work_ids) if f.work_ids is not None else None,
+        # an open-ended range ("from 1990", "up to 1950") gets a far-off other end
+        "year_from": (f.year_from if f.year_from is not None else 0) if year_on else None,
+        "year_to": (f.year_to if f.year_to is not None else 9999) if year_on else None,
+        "q": f"%{f.query}%" if f.query else None,
     }
     shown = []
     if f.section:
@@ -115,12 +114,12 @@ def catalog_query(f: Filters) -> Query:
         shown.append(f"writer = {_quote(f.writer)}")
     if year_on:
         shown.append(f"year_censored BETWEEN {f.year_from or '...'} AND {f.year_to or THIS_YEAR}")
-    if f.work_ids is not None:
-        shown.append(f'matches("{f.query}")')
+    if f.query:
+        shown.append(f"matches {_quote('%' + f.query + '%')}")
     text = "SELECT title, writer, section FROM catalog"
     if shown:
         text += " WHERE " + " AND ".join(shown)
-    return Query(Q.catalog, params, text + " ORDER BY section, title;")
+    return Query(Q["catalog"], params, text + " ORDER BY section, title;")
 
 
 def catalog(conn, f: Filters) -> tuple[list[sqlite3.Row], Query]:
@@ -134,7 +133,7 @@ def search(conn, text: str, limit: int = 200) -> tuple[list[dict], Query]:
     if not text:
         return [], Query("", [], "")
     like = f"%{text}%"
-    rows = conn.execute(Q.search, {"q": like, "limit": limit}).fetchall()
+    rows = conn.execute(Q["search"], {"q": like, "limit": limit}).fetchall()
     out = []
     for r in rows:
         d = dict(r)
@@ -142,22 +141,22 @@ def search(conn, text: str, limit: int = 200) -> tuple[list[dict], Query]:
         out.append(d)
     shown = (f"SELECT title FROM catalog WHERE title LIKE {_quote(like)} OR writer LIKE ... "
              f"OR full_text LIKE {_quote(like)} LIMIT {limit};")
-    return out, Query(Q.search, {"q": like, "limit": limit}, shown)
+    return out, Query(Q["search"], {"q": like, "limit": limit}, shown)
 
 
 def _snippet(conn, row: dict, text: str, width: int = 90) -> str:
     """A line of context around the match, for the search results."""
     if row["matched_in"] in ("title", "writer", "country"):
         source = row.get("summary") or conn.execute(
-            Q.text_opening, {"work_id": row["work_id"]}).fetchone()[0]
+            Q["text_opening"], {"work_id": row["work_id"]}).fetchone()[0]
         return _clip(source, width)
     if row["matched_in"] == "summary":
         source = row["summary"] or ""
     else:
-        r = conn.execute(Q.work_text_or_blank, {"work_id": row["work_id"]}).fetchone()
+        r = conn.execute(Q["work_text_or_blank"], {"work_id": row["work_id"]}).fetchone()
         source = r["t"]
         if text.lower() not in source.lower():
-            r = conn.execute(Q.matching_translation,
+            r = conn.execute(Q["matching_translation"],
                              {"work_id": row["work_id"], "q": f"%{text}%"}).fetchone()
             source = r["t"] if r else ""
     i = source.lower().find(text.lower())
@@ -175,45 +174,52 @@ def _clip(s: str, width: int) -> str:
 
 def work(conn, work_id: int) -> dict | None:
     key = {"work_id": work_id}
-    r = conn.execute(Q.work, key).fetchone()
+    r = conn.execute(Q["work"], key).fetchone()
     if r is None:
         return None
     d = dict(r)
     d["has_text"] = d.pop("full_text") is not None
-    d["events"] = [dict(e) for e in conn.execute(Q.work_events, key)]
-    d["translations"] = [dict(t) for t in conn.execute(Q.work_translations, key)]
+    d["events"] = [dict(e) for e in conn.execute(Q["work_events"], key)]
+    d["translations"] = [dict(t) for t in conn.execute(Q["work_translations"], key)]
     return d
 
 
 def text_of(conn, work_id: int, translation_id: int | None = None) -> str:
-    r = conn.execute(Q.full_text, {"work_id": work_id, "translation_id": translation_id}).fetchone()
+    if translation_id is None:
+        r = conn.execute(Q["work_text"], {"work_id": work_id}).fetchone()
+    else:
+        r = conn.execute(Q["translation_text"], {"translation_id": translation_id}).fetchone()
     return (r[0] if r else None) or ""
 
 
 def text_slice(conn, work_id: int, translation_id: int | None = None,
                start: int = 1, length: int = 12000) -> tuple[str, int]:
     """Part of a text, cut out by SQLite's substr(), and the length of the whole text."""
-    r = conn.execute(Q.text_slice, {"work_id": work_id, "translation_id": translation_id,
-                                    "start": start, "length": length}).fetchone()
+    if translation_id is None:
+        r = conn.execute(Q["work_text_slice"],
+                         {"work_id": work_id, "start": start, "length": length}).fetchone()
+    else:
+        r = conn.execute(Q["translation_text_slice"],
+                         {"translation_id": translation_id, "start": start, "length": length}).fetchone()
     if not r or r[0] is None:
         return "", 0
     return r[0], r[1]
 
 
 def counts(conn) -> dict[str, int]:
-    return dict(conn.execute(Q.library_counts).fetchone())
+    return dict(conn.execute(Q["library_counts"]).fetchone())
 
 
 def countries_with_counts(conn) -> list[tuple[int, str, int]]:
-    return [tuple(r) for r in conn.execute(Q.countries_with_counts)]
+    return [tuple(r) for r in conn.execute(Q["countries_with_counts"])]
 
 
 def writers_with_counts(conn) -> list[tuple[int, str, int]]:
-    return [tuple(r) for r in conn.execute(Q.writers_with_counts)]
+    return [tuple(r) for r in conn.execute(Q["writers_with_counts"])]
 
 
 def section_counts(conn) -> dict[str, int]:
-    return {s: n for s, n in conn.execute(Q.section_counts)}
+    return {s: n for s, n in conn.execute(Q["section_counts"])}
 
 
 _NAMES = {"countries": "country_names", "languages": "language_names",
@@ -286,7 +292,7 @@ def validate_work(conn, data: dict, work_id: int | None = None) -> dict:
     clean["summary"] = summary or None
     if not summary and t in ("book", "article"):
         has_text = work_id is not None and conn.execute(
-            Q.work_has_text, {"work_id": work_id}).fetchone()[0]
+            Q["work_has_text"], {"work_id": work_id}).fetchone()[0]
         if not has_text:
             e["summary"] = "Write a short summary. Every book and article needs one."
     url = (data.get("read_url") or "").strip()
@@ -296,7 +302,7 @@ def validate_work(conn, data: dict, work_id: int | None = None) -> dict:
 
     if not e and writer:
         existing = _lookup(conn, "writers", writer)
-        dupe = conn.execute(Q.duplicate_work, {"type": t, "title": title, "writer_id": existing,
+        dupe = conn.execute(Q["duplicate_work"], {"type": t, "title": title, "writer_id": existing,
                                                "work_id": work_id}).fetchone()
         if existing and dupe:
             e["title"] = f"{writer} already has a {t} with this title on the shelves."
@@ -342,7 +348,7 @@ def _writer_id(conn, name: str):
     found = _lookup(conn, "writers", name)
     if found:
         return found
-    return conn.execute(Q.add_writer, {"name": name}).lastrowid
+    return conn.execute(Q["add_writer"], {"name": name}).lastrowid
 
 
 def _work_params(conn, w: dict) -> dict:
@@ -358,7 +364,7 @@ def create_work(conn, data: dict, event: dict | None = None) -> int:
     ev = validate_event(conn, event) if event else None
     try:
         with conn:
-            wid = conn.execute(Q.add_work, _work_params(conn, w)).lastrowid
+            wid = conn.execute(Q["add_work"], _work_params(conn, w)).lastrowid
             if ev:
                 _insert_event(conn, wid, ev)
     except sqlite3.IntegrityError as exc:
@@ -370,14 +376,14 @@ def update_work(conn, work_id: int, data: dict) -> None:
     w = validate_work(conn, data, work_id)
     try:
         with conn:
-            conn.execute(Q.update_work, dict(_work_params(conn, w), work_id=work_id))
+            conn.execute(Q["update_work"], dict(_work_params(conn, w), work_id=work_id))
     except sqlite3.IntegrityError as exc:
         raise ValidationError({"form": friendly(exc)}) from exc
 
 
 def _insert_event(conn, work_id: int, ev: dict) -> int:
-    n = conn.execute(Q.next_event_no, {"work_id": work_id}).fetchone()[0]
-    conn.execute(Q.add_event, {"work_id": work_id, "event_no": n, "country_id": ev["country_id"],
+    n = conn.execute(Q["next_event_no"], {"work_id": work_id}).fetchone()[0]
+    conn.execute(Q["add_event"], {"work_id": work_id, "event_no": n, "country_id": ev["country_id"],
                                "action": ev["action"], "reason": ev["reason"],
                                "year_start": ev["year_start"], "year_end": ev["year_end"],
                                "notes": ev["notes"]})
@@ -395,17 +401,17 @@ def add_event(conn, work_id: int, data: dict) -> int:
 
 def delete_event(conn, work_id: int, event_no: int) -> None:
     with conn:
-        conn.execute(Q.delete_event, {"work_id": work_id, "event_no": event_no})
+        conn.execute(Q["delete_event"], {"work_id": work_id, "event_no": event_no})
 
 
 def delete_preview(conn, work_id: int) -> dict:
     """What a delete would take with it (ON DELETE CASCADE), for the confirm box."""
-    return dict(conn.execute(Q.delete_preview, {"work_id": work_id}).fetchone())
+    return dict(conn.execute(Q["delete_preview"], {"work_id": work_id}).fetchone())
 
 
 def delete_work(conn, work_id: int) -> None:
     with conn:
-        cur = conn.execute(Q.delete_work, {"work_id": work_id})
+        cur = conn.execute(Q["delete_work"], {"work_id": work_id})
         if cur.rowcount == 0:
             raise LookupError("That work is no longer on the shelves.")
 

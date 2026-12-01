@@ -111,10 +111,11 @@ UPDATE translations SET full_text = :full_text WHERE translation_id = :translati
 -- ---------------------------------------------------------------- the report at the end
 
 -- name: table_counts
-SELECT 'countries' AS name, COUNT(*) AS n FROM countries
-UNION ALL SELECT 'languages',         COUNT(*) FROM languages
-UNION ALL SELECT 'writers',           COUNT(*) FROM writers
-UNION ALL SELECT 'outlets',           COUNT(*) FROM outlets
-UNION ALL SELECT 'works',             COUNT(*) FROM works
-UNION ALL SELECT 'censorship_events', COUNT(*) FROM censorship_events
-UNION ALL SELECT 'translations',      COUNT(*) FROM translations;
+-- How many rows each table holds, in one row.
+SELECT (SELECT COUNT(*) FROM countries)         AS countries,
+       (SELECT COUNT(*) FROM languages)         AS languages,
+       (SELECT COUNT(*) FROM writers)           AS writers,
+       (SELECT COUNT(*) FROM outlets)           AS outlets,
+       (SELECT COUNT(*) FROM works)             AS works,
+       (SELECT COUNT(*) FROM censorship_events) AS censorship_events,
+       (SELECT COUNT(*) FROM translations)      AS translations;

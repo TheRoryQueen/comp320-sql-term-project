@@ -199,11 +199,11 @@ the import scripts once.
 |---|---|
 | `schema.sql` | Tables, keys and constraints |
 | `seed.sql` | 10 hand-written starter books |
-| `queries/views.sql` | The `catalog` view (each work with its shelf section, censoring countries and whether it can be read) and the section order |
+| `queries/views.sql` | The `catalog` view: each work with its shelf section (and that section's place on the shelves), the countries that censored it, and whether it can be read |
 | `queries/catalog.sql` | Every read the app makes: the shelves and their filters, search, a work in the reader, its texts, the counts |
 | `queries/edits.sql` | Adding, editing and deleting works and censorship events, and the lookups that check the forms |
 | `queries/import.sql` | What the two import scripts run to fill the library |
-| `forbidden_shelf/queries.py` | Loads the named queries (`-- name: ...`) from `queries/`, so no SQL is written in the Python |
+| `forbidden_shelf/queries.py` | Reads the named queries (`-- name: ...`) in `queries/` into a dictionary, so no SQL is written in the Python |
 | `init_db.py` | Builds the database from `schema.sql` and `seed.sql` |
 | `import_library.py` | Reads every book out of RSF's Minecraft map and loads the articles and reports |
 | `library_manifest.py` | Hand-checked catalog of which Minecraft books make up each article (by their x, y, z position), with writer, outlet, year and censorship history |
